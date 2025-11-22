@@ -63,7 +63,7 @@
 
     /* table */
     .table-wrap{ overflow:auto; }
-    table{ width:100%; border-collapse:collapse; font-size:14px; min-width:700px; }
+    table{ width:100%; border-collapse:collapse; font-size:14px; min-width:900px; }
     th, td{ padding:8px 10px; border:1px solid #e6eef9; text-align:left; vertical-align:middle; }
     th{ background:#eaf6ff; font-weight:700; font-size:13px; }
     td .tiny{ font-size:12px; color:#556; }
@@ -109,25 +109,26 @@
           <label for="model1">𝐌𝐨𝐝𝐞𝐥 𝐍𝐮𝐦𝐛𝐞𝐫</label>
           <input id="model1" type="text" placeholder="Model No Lekhnus">
 
+          <label for="lot">𝐄𝐧𝐠𝐢𝐧𝐞 𝐍𝐮𝐦𝐛𝐞𝐫</label>
+          <input id="lot" type="text" placeholder="Engine No">
+
           <label for="frame">𝐅𝐫𝐚𝐦𝐞 𝐍𝐮𝐦𝐛𝐞𝐫</label>
           <input id="frame" type="text" placeholder="Frame No">
-
-          <label for="colour">𝐄𝐧𝐠𝐢𝐧𝐞 𝐍𝐮𝐦𝐛𝐞𝐫</label>
-          <input id="colour" type="text" placeholder="Engine No herera vannus">
 
           <label for="engine">𝐂𝐨𝐥𝐨𝐮𝐫 𝐎𝐟 𝐕𝐞𝐡𝐢𝐜𝐥𝐞</label>
           <input id="engine" type="text" placeholder="Gadi ko Rang kasto cha">
         </div>
 
         <div class="block">
-          <label for="client">𝐍𝐚𝐦𝐞 𝐎𝐟 𝐂𝐥𝐢𝐧𝐭𝐬
-</label>
+          <label for="client">𝐍𝐚𝐦𝐞 𝐎𝐟 𝐂𝐥𝐢𝐧𝐭𝐬</label>
           <input id="client" type="text" placeholder="Client Name">
 
-          <label for="model2">𝐀𝐝𝐝𝐫𝐞𝐬𝐬</label>
-          <input id="model2" type="text" placeholder="Type Address">
-<label for="model2">𝐌𝐨𝐛𝐢𝐥𝐞 𝐍𝐮𝐦𝐛𝐞𝐫</label>
-          <input id="model2" type="text" placeholder="Mobile Number k po ho?">
+          <label for="address">𝐀𝐝𝐝𝐫𝐞𝐬𝐬</label>
+          <input id="address" type="text" placeholder="Type Address">
+
+          <label for="contact">𝐂𝐨𝐧𝐭𝐚𝐜𝐭 𝐍𝐮𝐦𝐛𝐞𝐫</label>
+          <input id="contact" type="text" placeholder="Client Contact Number">
+
           <label for="type">𝐇𝐨𝐭/𝐂𝐨𝐥𝐝</label>
           <select id="type">
             <option>Hot</option><option>Cool</option>
@@ -151,14 +152,13 @@
     <div class="card">
       <div class="top-row">
         <div class="search-box">
-          <input id="searchInput" type="text" placeholder="Search client / model / sales" />
+          <input id="searchInput" type="text" placeholder="Search client / model / lot / sales / contact" />
           <button id="searchClear" class="btn small secondary">Clear</button>
         </div>
 
         <div style="display:flex; gap:8px; align-items:center;">
           <button id="exportCsv" class="btn small">Export Excel (CSV)</button>
           <button id="exportPdf" class="btn small secondary">Export PDF</button>
-          <!-- Backup / Restore -->
           <button id="backupBtn" class="btn small">Backup (JSON)</button>
           <button id="restoreBtn" class="btn small secondary">Restore</button>
           <input id="restoreFile" type="file" accept="application/json" style="display:none" />
@@ -171,9 +171,11 @@
             <tr>
               <th style="width:95px;">Date</th>
               <th>Client</th>
+              <th>Contact</th>
               <th>Model</th>
+              <th>Engine No</th>
               <th>Frame</th>
-              <th>Engine</th>
+              <th>Colour</th>
               <th>Type</th>
               <th>Sales</th>
               <th style="width:170px;">Actions</th>
@@ -195,23 +197,21 @@
   <div id="toast">Saved ✓</div>
 
 <script>
-/* -------------------------
-   Data + Paging + Helpers
-   ------------------------- */
 const perPage = 10;
 let currentPage = 1;
-let editingId = null; // if editing, holds id
+let editingId = null;
 const storageKey = "records";
 
-/* DOM */
 const els = {
   date: document.getElementById("date"),
   model1: document.getElementById("model1"),
+  lot: document.getElementById("lot"),
   frame: document.getElementById("frame"),
   colour: document.getElementById("colour"),
   engine: document.getElementById("engine"),
   client: document.getElementById("client"),
-  model2: document.getElementById("model2"),
+  address: document.getElementById("address"),
+  contact: document.getElementById("contact"),
   type: document.getElementById("type"),
   sales: document.getElementById("sales"),
   saveBtn: document.getElementById("saveBtn"),
@@ -231,17 +231,11 @@ const els = {
   restoreFile: document.getElementById("restoreFile")
 };
 
-/* Utility: get records (array) */
 function getRecords(){
-  try {
-    return JSON.parse(localStorage.getItem(storageKey) || "[]");
-  } catch(e){
-    return [];
-  }
+  try { return JSON.parse(localStorage.getItem(storageKey) || "[]"); }
+  catch(e){ return []; }
 }
-/* Utility: save full array */
 function setRecords(arr){
-  // ensure savedAt exists for each record and sort descending by savedAt (recent first)
   arr = (arr || []).map(r => {
     if(!r.savedAt) r.savedAt = Date.now();
     if(!r._id) r._id = 'id_'+Date.now()+'_'+Math.floor(Math.random()*9999);
@@ -249,60 +243,22 @@ function setRecords(arr){
   }).slice().sort((a,b)=> (b.savedAt||0) - (a.savedAt||0));
   localStorage.setItem(storageKey, JSON.stringify(arr));
 }
+function genId(){ return 'id_'+Date.now()+'_'+Math.floor(Math.random()*9999); }
+function showToast(msg="Saved ✓"){ els.toast.textContent=msg; els.toast.classList.add("show"); setTimeout(()=> els.toast.classList.remove("show"),2000); }
+function clearForm(){ editingId=null; els.date.value=""; els.model1.value=""; els.lot.value=""; els.frame.value=""; els.colour.value=""; els.engine.value=""; els.client.value=""; els.address.value=""; els.contact.value=""; els.type.value="Hot"; els.sales.value=""; els.saveBtn.textContent="Save"; els.saveBtn.classList.remove("warn"); }
+function fillFormForEdit(rec){ editingId=rec._id; els.date.value=rec.date||""; els.model1.value=rec.model1||""; els.lot.value=rec.lot||""; els.frame.value=rec.frame||""; els.colour.value=rec.colour||""; els.engine.value=rec.engine||""; els.client.value=rec.client||""; els.address.value=rec.address||""; els.contact.value=rec.contact||""; els.type.value=rec.type||"Hot"; els.sales.value=rec.sales||""; els.saveBtn.textContent="Update"; els.saveBtn.classList.add("warn"); window.scrollTo({ top:0, behavior:'smooth' }); }
 
-/* ID generator */
-function genId(){ return 'id_'+Date.now() + '_' + Math.floor(Math.random()*9999); }
-
-/* Toast */
-function showToast(msg="Saved ✓"){
-  els.toast.textContent = msg;
-  els.toast.classList.add("show");
-  setTimeout(()=> els.toast.classList.remove("show"), 2000);
-}
-
-/* Clear form */
-function clearForm(){
-  editingId = null;
-  els.date.value = "";
-  els.model1.value = "";
-  els.frame.value = "";
-  els.colour.value = "";
-  els.engine.value = "";
-  els.client.value = "";
-  els.model2.value = "";
-  els.type.value = "Hot";
-  els.sales.value = "";
-  els.saveBtn.textContent = "Save";
-  els.saveBtn.classList.remove("warn");
-}
-
-/* Fill form for edit */
-function fillFormForEdit(rec){
-  editingId = rec._id;
-  els.date.value = rec.date || "";
-  els.model1.value = rec.model1 || "";
-  els.frame.value = rec.frame || "";
-  els.colour.value = rec.colour || "";
-  els.engine.value = rec.engine || "";
-  els.client.value = rec.client || "";
-  els.model2.value = rec.model2 || "";
-  els.type.value = rec.type || "Hot";
-  els.sales.value = rec.sales || "";
-  els.saveBtn.textContent = "Update";
-  els.saveBtn.classList.add("warn");
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-/* Save or Update */
 els.saveBtn.addEventListener("click", ()=> {
   const payload = {
     date: els.date.value,
     model1: els.model1.value.trim(),
+    lot: els.lot.value.trim(),
     frame: els.frame.value.trim(),
     colour: els.colour.value.trim(),
     engine: els.engine.value.trim(),
     client: els.client.value.trim(),
-    model2: els.model2.value.trim(),
+    address: els.address.value.trim(),
+    contact: els.contact.value.trim(),
     type: els.type.value,
     sales: els.sales.value.trim(),
     savedAt: Date.now()
@@ -310,87 +266,57 @@ els.saveBtn.addEventListener("click", ()=> {
 
   const arr = getRecords();
   if(editingId){
-    // update existing: keep original _id but update savedAt to now so it's treated as most recent
-    const idx = arr.findIndex(r=> r._id === editingId);
-    if(idx !== -1){
-      payload._id = editingId;
-      arr[idx] = payload;
-      setRecords(arr);
-      showToast("Updated ✓");
-    }
-    editingId = null;
-  } else {
-    // new
-    payload._id = genId();
-    arr.push(payload);
-    setRecords(arr);
-    showToast("Saved ✓");
-  }
+    const idx = arr.findIndex(r=> r._id===editingId);
+    if(idx!==-1){ payload._id=editingId; arr[idx]=payload; setRecords(arr); showToast("Updated ✓"); }
+    editingId=null;
+  } else { payload._id=genId(); arr.push(payload); setRecords(arr); showToast("Saved ✓"); }
+
   clearForm();
-  // ensure we show first page so newest (descending) appears visible
-  currentPage = 1;
-  render(); // re-render
+  currentPage=1;
+  render();
 });
 
-/* Clear button */
 els.clearBtn.addEventListener("click", clearForm);
 
-/* Delete */
-function deleteRecord(id){
-  if(!confirm("के यो रेकर्ड मेटाउन निश्चित हुनुहुन्छ?")) return;
-  let arr = getRecords();
-  arr = arr.filter(r => r._id !== id);
-  setRecords(arr);
-  showToast("Deleted ✓");
-  // if deleting causes page to be empty, move one page back
-  const totalPages = Math.ceil(filteredRecords().length / perPage) || 1;
-  if(currentPage > totalPages) currentPage = totalPages;
-  render();
-}
+function deleteRecord(id){ if(!confirm("के यो रेकर्ड मेटाउन निश्चित हुनुहुन्छ?")) return; let arr=getRecords(); arr=arr.filter(r=>r._id!==id); setRecords(arr); showToast("Deleted ✓"); const totalPages=Math.ceil(filteredRecords().length/perPage)||1; if(currentPage>totalPages) currentPage=totalPages; render(); }
+function editRecord(id){ const arr=getRecords(); const rec=arr.find(r=>r._id===id); if(rec) fillFormForEdit(rec); }
 
-/* Edit */
-function editRecord(id){
-  const arr = getRecords();
-  const rec = arr.find(r=> r._id === id);
-  if(rec) fillFormForEdit(rec);
-}
-
-/* Search / Filter */
 function filteredRecords(){
-  const q = els.searchInput.value.trim().toLowerCase();
-  const arr = getRecords();
-  // arr already sorted by setRecords; but to be safe, sort again by savedAt desc
-  const sorted = arr.slice().sort((a,b)=> (b.savedAt||0) - (a.savedAt||0));
+  const q=els.searchInput.value.trim().toLowerCase();
+  const arr=getRecords();
+  const sorted=arr.slice().sort((a,b)=>(b.savedAt||0)-(a.savedAt||0));
   if(!q) return sorted;
   return sorted.filter(r=>{
     return (r.client||"").toLowerCase().includes(q)
       || (r.model1||"").toLowerCase().includes(q)
-      || (r.model2||"").toLowerCase().includes(q)
+      || (r.lot||"").toLowerCase().includes(q)
+      || (r.address||"").toLowerCase().includes(q)
+      || (r.contact||"").toLowerCase().includes(q)
       || (r.sales||"").toLowerCase().includes(q)
       || (r.frame||"").toLowerCase().includes(q)
       || (r.engine||"").toLowerCase().includes(q);
   });
 }
 
-/* Render table with pagination */
 function render(){
-  const all = filteredRecords();
-  const total = all.length;
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
-  if(currentPage > totalPages) currentPage = totalPages;
-  const start = (currentPage - 1) * perPage;
-  const pageRecs = all.slice(start, start + perPage);
-
-  els.tableBody.innerHTML = "";
-  if(pageRecs.length === 0){
-    els.tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:18px;">No records found</td></tr>`;
+  const all=filteredRecords();
+  const total=all.length;
+  const totalPages=Math.max(1,Math.ceil(total/perPage));
+  if(currentPage>totalPages) currentPage=totalPages;
+  const start=(currentPage-1)*perPage;
+  const pageRecs=all.slice(start,start+perPage);
+  els.tableBody.innerHTML="";
+  if(pageRecs.length===0){
+    els.tableBody.innerHTML=`<tr><td colspan="10" style="text-align:center; padding:18px;">No records found</td></tr>`;
   } else {
     for(const r of pageRecs){
-      const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td>${r.date || ""}<div class="meta tiny">${new Date(r.savedAt).toLocaleString()}</div></td>
-        <td><div style="font-weight:700">${escapeHtml(r.client||"")}</div><div class="tiny">${escapeHtml(r.model2||"")}</div></td>
+      const tr=document.createElement("tr");
+      tr.innerHTML=`
+        <td>${r.date||""}<div class="meta tiny">${new Date(r.savedAt).toLocaleString()}</div></td>
+        <td><div style="font-weight:700">${escapeHtml(r.client||"")}</div><div class="tiny">${escapeHtml(r.address||"")}</div></td>
+        <td>${escapeHtml(r.contact||"")}</td>
         <td>${escapeHtml(r.model1||"")}</td>
+        <td>${escapeHtml(r.lot||"")}</td>
         <td>${escapeHtml(r.frame||"")}</td>
         <td>${escapeHtml(r.engine||"")}</td>
         <td>${escapeHtml(r.type||"")}</td>
@@ -403,182 +329,61 @@ function render(){
       els.tableBody.appendChild(tr);
     }
   }
-
-  els.pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
-  els.prevBtn.disabled = currentPage === 1;
-  els.nextBtn.disabled = currentPage === totalPages;
-  els.totalCount.textContent = total;
+  els.pageInfo.textContent=`Page ${currentPage} of ${totalPages}`;
+  els.prevBtn.disabled=currentPage===1;
+  els.nextBtn.disabled=currentPage===totalPages;
+  els.totalCount.textContent=total;
 }
 
-/* Prev / Next */
-els.prevBtn.addEventListener("click", ()=>{
-  if(currentPage > 1) currentPage--;
-  render();
-});
-els.nextBtn.addEventListener("click", ()=>{
-  const totalPages = Math.max(1, Math.ceil(filteredRecords().length / perPage));
-  if(currentPage < totalPages) currentPage++;
-  render();
-});
+els.prevBtn.addEventListener("click", ()=>{ if(currentPage>1) currentPage--; render(); });
+els.nextBtn.addEventListener("click", ()=>{ currentPage++; render(); });
 
-/* Search input */
-els.searchInput.addEventListener("input", ()=>{
-  currentPage = 1;
-  render();
-});
-els.searchClear.addEventListener("click", ()=>{
-  els.searchInput.value = "";
-  currentPage = 1;
-  render();
-});
+els.searchInput.addEventListener("input", ()=>{ currentPage=1; render(); });
+els.searchClear.addEventListener("click", ()=>{ els.searchInput.value=""; currentPage=1; render(); });
 
-/* Export CSV (Excel) */
 els.exportCsv.addEventListener("click", ()=>{
-  const arr = filteredRecords(); // export filtered full set, not only current page
-  if(arr.length === 0){ alert("Export गर्न को लागी कुनै रिकॉर्ड छैन"); return; }
-  const headers = ["Date","Client","Model1","Frame","Engine","Type","Sales","SavedAt"];
-  const rows = arr.map(r => [
-    csvSafe(r.date),
-    csvSafe(r.client),
-    csvSafe(r.model1),
-    csvSafe(r.frame),
-    csvSafe(r.engine),
-    csvSafe(r.type),
-    csvSafe(r.sales),
-    new Date(r.savedAt).toLocaleString()
-  ]);
-  const csv = [headers.join(","), ...rows.map(r=> r.join(","))].join("\n");
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `records_${(new Date()).toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  const arr=filteredRecords();
+  if(arr.length===0){ alert("Export गर्न को लागी कुनै रिकॉर्ड छैन"); return; }
+  const headers=["Date","Client","Contact","Model","Lot","Frame","Engine","Type","Sales","SavedAt"];
+  const rows=arr.map(r=>[csvSafe(r.date),csvSafe(r.client),csvSafe(r.contact),csvSafe(r.model1),csvSafe(r.lot),csvSafe(r.frame),csvSafe(r.engine),csvSafe(r.type),csvSafe(r.sales),new Date(r.savedAt).toLocaleString()]);
+  const csv=[headers.join(","), ...rows.map(r=>r.join(","))].join("\n");
+  const blob=new Blob([csv],{ type:'text/csv;charset=utf-8;' });
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=`records_${(new Date()).toISOString().slice(0,19).replace(/[:T]/g,'-')}.csv`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
 });
 
-/* Export PDF (open printable table) */
 els.exportPdf.addEventListener("click", ()=>{
-  const arr = filteredRecords();
-  if(arr.length === 0){ alert("Export गर्न को लागी कुनै रिकॉर्ड छैन"); return; }
-  // build a simple printable html
-  let html = `
-    <html><head><title>Records</title>
-    <style>
-      body{ font-family: Arial, Helvetica, sans-serif; padding:12px; }
-      table{ width:100%; border-collapse:collapse; font-size:12px; }
-      th, td{ border:1px solid #ddd; padding:6px; text-align:left; }
-      th{ background:#f0f8ff; }
-      h3{ margin-bottom:6px; }
-    </style>
-    </head><body>
-    <h3>Exported Records (${arr.length})</h3>
-    <table>
-      <thead><tr>
-        <th>#</th><th>Date</th><th>Client</th><th>Model</th><th>Frame</th><th>Engine</th><th>Type</th><th>Sales</th>
-      </tr></thead><tbody>
-  `;
-  arr.forEach((r,i)=>{
-    html += `<tr>
-      <td>${i+1}</td>
-      <td>${escapeHtml(r.date||"")}</td>
-      <td>${escapeHtml(r.client||"")}</td>
-      <td>${escapeHtml(r.model1||"")}</td>
-      <td>${escapeHtml(r.frame||"")}</td>
-      <td>${escapeHtml(r.engine||"")}</td>
-      <td>${escapeHtml(r.type||"")}</td>
-      <td>${escapeHtml(r.sales||"")}</td>
-    </tr>`;
-  });
-  html += `</tbody></table></body></html>`;
-  const w = window.open("", "_blank");
-  w.document.write(html);
-  w.document.close();
-  // give a small delay then trigger print
-  setTimeout(()=> w.print(), 500);
+  const arr=filteredRecords();
+  if(arr.length===0){ alert("Export गर्न को लागी कुनै रिकॉर्ड छैन"); return; }
+  let html=`<html><head><title>Records</title><style>body{ font-family: Arial, Helvetica, sans-serif; padding:12px; } table{ width:100%; border-collapse:collapse; font-size:12px; } th, td{ border:1px solid #ddd; padding:6px; text-align:left; } th{ background:#f0f8ff; } h3{ margin-bottom:6px; }</style></head><body><h3>Exported Records (${arr.length})</h3><table><thead><tr><th>#</th><th>Date</th><th>Client</th><th>Contact</th><th>Model</th><th>Lot</th><th>Frame</th><th>Engine</th><th>Type</th><th>Sales</th></tr></thead><tbody>`;
+  arr.forEach((r,i)=>{ html+=`<tr><td>${i+1}</td><td>${escapeHtml(r.date||"")}</td><td>${escapeHtml(r.client||"")}</td><td>${escapeHtml(r.contact||"")}</td><td>${escapeHtml(r.model1||"")}</td><td>${escapeHtml(r.lot||"")}</td><td>${escapeHtml(r.frame||"")}</td><td>${escapeHtml(r.engine||"")}</td><td>${escapeHtml(r.type||"")}</td><td>${escapeHtml(r.sales||"")}</td></tr>`; });
+  html+=`</tbody></table></body></html>`;
+  const w=window.open("","_blank"); w.document.write(html); w.document.close(); setTimeout(()=>w.print(),500);
 });
 
-/* Backup (always overwrite Backup.json, no multiple copies) */
-els.backupBtn.addEventListener("click", () => {
-  const records = getRecords();
-  const json = JSON.stringify(records, null, 2);
-
-  const blob = new Blob([json], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "Backup.json";   // Always same file
-  a.click();
-
-  URL.revokeObjectURL(url);
-
+els.backupBtn.addEventListener("click", ()=>{
+  const records=getRecords();
+  const json=JSON.stringify(records,null,2);
+  const blob=new Blob([json],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a"); a.href=url; a.download="Backup.json"; a.click(); URL.revokeObjectURL(url);
   alert("Backup.json overwritten successfully ✔");
 });
 
-
-
-/* Restore (load JSON file) */
-els.restoreBtn.addEventListener("click", ()=> {
-  els.restoreFile.value = "";
-  els.restoreFile.click();
-});
-els.restoreFile.addEventListener("change", (ev)=>{
-  const f = ev.target.files && ev.target.files[0];
-  if(!f) return;
-  if(!confirm("पक्का? Restore गर्दा हालको स्थानीय डेटा overwrite हुनेछ। Proceed गर्नुहुन्छ?")) return;
-  const reader = new FileReader();
-  reader.onload = function(e){
-    try {
-      const data = JSON.parse(e.target.result);
-      if(!Array.isArray(data)) throw new Error("Invalid format: JSON must be an array of records.");
-      // Basic validation: objects with at least _id or client fields
-      // normalize & ensure _id and savedAt
-      const normalized = data.map(r => {
-        const rec = Object.assign({}, r);
-        if(!rec._id) rec._id = 'id_'+Date.now()+'_'+Math.floor(Math.random()*9999);
-        if(!rec.savedAt) rec.savedAt = Date.now();
-        return rec;
-      });
-      setRecords(normalized);
-      currentPage = 1;
-      render();
-      showToast("Restore सफल ✓");
-    } catch(err){
-      alert("Restore विफल: " + err.message);
-    }
-  };
+els.restoreBtn.addEventListener("click", ()=>{ els.restoreFile.value=""; els.restoreFile.click(); });
+els.restoreFile.addEventListener("change",(ev)=>{
+  const f=ev.target.files && ev.target.files[0]; if(!f) return; if(!confirm("पक्का? Restore गर्दा हालको स्थानीय डेटा overwrite हुनेछ। Proceed गर्नुहुन्छ?")) return;
+  const reader=new FileReader();
+  reader.onload=function(e){ try { const data=JSON.parse(e.target.result); if(!Array.isArray(data)) throw new Error("Invalid format: JSON must be an array of records."); const normalized=data.map(r=>{ const rec=Object.assign({},r); if(!rec._id) rec._id='id_'+Date.now()+'_'+Math.floor(Math.random()*9999); if(!rec.savedAt) rec.savedAt=Date.now(); return rec; }); setRecords(normalized); currentPage=1; render(); showToast("Restore सफल ✓"); } catch(err){ alert("Restore विफल: "+err.message); } };
   reader.readAsText(f);
 });
 
-/* Helpers */
-function csvSafe(v){
-  if(v == null) return "";
-  const s = String(v).replace(/"/g, '""');
-  return `"${s}"`;
-}
-function escapeHtml(str){
-  if(!str) return "";
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
+function csvSafe(v){ if(v==null) return ""; const s=String(v).replace(/"/g,'""'); return `"${s}"`; }
+function escapeHtml(str){ if(!str) return ""; return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 
-/* initial render */
 render();
-
-/* expose edit/delete to global for inline onclick (safe here) */
-window.editRecord = editRecord;
-window.deleteRecord = deleteRecord;
-
-/* ensure page updates if storage changed in another tab */
-window.addEventListener("storage", (e)=>{
-  if(e.key === storageKey) render();
-});
+window.editRecord=editRecord; window.deleteRecord=deleteRecord;
+window.addEventListener("storage",(e)=>{ if(e.key===storageKey) render(); });
 </script>
 </body>
 </html>
